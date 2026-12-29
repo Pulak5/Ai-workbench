@@ -37,6 +37,24 @@ All services bind strictly to `127.0.0.1` with zero cloud fallbacks (`ALLOW_CLOU
 - `litellm`: `http://127.0.0.1:4000` (models: `local-chat`, `local-fast`)
 - `open-webui`: `http://127.0.0.1:3000`
 
+## Measured Performance (Phase 1)
+
+- **VRAM**: `1208 MiB / 4096 MiB` (NVIDIA GeForce RTX 2050)
+- **RAM**: `7.6Gi` available (of `14Gi` total)
+- **Generation speed (`llama-server.log`)**:
+  - Title generation (task 58 / 264 prompt tokens): `44.18 tok/s`
+  - Task 95 (`15` eval tokens): `45.88 tok/s` (`327.19 ms` total)
+  - Task 113 (`10` prompt tokens): `254.84 tok/s` prompt eval, `43.47 tok/s` eval (`62.25 ms` total)
+  - Task 126 (`10` eval tokens): `45.39 tok/s` (`221.40 ms` total)
+
+## Open WebUI Built-in Tool Injection Fix (10,927 Tokens → Normal)
+
+In Open WebUI `0.14.3` (`open_webui/utils/middleware.py:2473-2476`), `use_builtin_tools` defaults to `True` for normal chat sessions unless `params.function_calling == "legacy"`. Without this, Open WebUI injects ~10,600 tokens of built-in tool schemas into a single `"hi"` request (`10,927` tokens total, exceeding `LOCAL_CONTEXT_SIZE=4096`).
+
+**Fix applied** (no Open WebUI source changes, no context-size bloat):
+- Set `models.default_params = {"function_calling": "legacy"}` in `data/open-webui/webui.db` (also configurable via Open WebUI **Admin Settings → Models → Default Parameters**).
+- Restart Open WebUI after changing the DB so the new default parameter is loaded.
+
 ## Offline Mode & First-Boot Note
 
 On first boot without cached embeddings, Open WebUI attempts to download `sentence-transformers/all-MiniLM-L6-v2` from HuggingFace and stalls retrying DNS if offline.
